@@ -1,0 +1,45 @@
+name: FLM manual UI assessment
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: flm-production-demo-account
+  cancel-in-progress: false
+
+jobs:
+  ui:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      FLM_EMAIL: ${{ secrets.FLM_EMAIL }}
+      FLM_PASSWORD: ${{ secrets.FLM_PASSWORD }}
+      FLM_RECIPE_NAME: ${{ vars.FLM_RECIPE_NAME || 'FLM QA Playwright' }}
+      FLM_ALLOW_CREATE_RECIPE: 'false'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run typecheck
+      - run: npm test
+      - name: Check evidence privacy before upload
+        if: always()
+        id: privacy
+        run: npm run evidence:check
+      - name: Keep HTML report, failure screenshots and limited traces
+        if: always() && steps.privacy.outcome == 'success'
+        uses: actions/upload-artifact@v7
+        with:
+          name: flm-playwright-evidence
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 14
+          if-no-files-found: warn
