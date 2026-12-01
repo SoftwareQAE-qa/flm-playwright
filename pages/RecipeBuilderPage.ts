@@ -89,10 +89,22 @@ export class RecipeBuilderPage {
   }
 
   async reloadAndVerify(expected: Ingredient[]): Promise<void> {
+    const loaded = this.page.waitForResponse(response =>
+      response.request().method() === 'GET' &&
+      /\/api\/recipes\/\d+\/?$/.test(new URL(response.url()).pathname),
+    { timeout: 45_000 });
     await this.page.reload({ waitUntil: 'domcontentloaded' });
-    await expect(this.inputs().last()).toBeVisible();
+    const response = await loaded;
+    await response.finished();
+    expect(response.status(), 'Saved recipe must load successfully').toBe(200);
+    await expect(this.inputs().last()).toBeVisible({ timeout: 45_000 });
     await this.expectCount(expected.length);
     for (const ingredient of expected) await this.expectIngredient(ingredient);
+  }
+
+  async verifySavedIngredients(expected: Ingredient[]): Promise<void> {
+    await this.page.locator('a[href$="/label/builder"]').click();
+    await this.reloadAndVerify(expected);
   }
 
   async assertDedicatedRecipe(name: string): Promise<void> {
@@ -116,10 +128,19 @@ export class RecipeBuilderPage {
       throw new Error('Cleanup stopped: recipe contains ingredients outside the suite fixture.');
     }
     for (const name of names.reverse()) {
+      const beforeCount = (await this.names()).length;
       const row = await this.row(name);
       await row.locator('.actions-cell .dropdown-trigger').click();
+      const preview = this.page.waitForResponse(response =>
+        response.request().method() === 'POST' && response.url().endsWith('/recipes/preview'));
       await row.locator('.actions-cell .delete-btn').click();
-      await expect.poll(() => this.names()).not.toContain(name);
+      const response = await preview;
+      await response.finished();
+      expect(response.status(), 'Ingredient removal preview must succeed').toBe(200);
+      // An interrupted run can leave more than one instance of a suite ingredient.
+      // Remove one row per action and still require an empty recipe at the end.
+      await expect.poll(async () => (await this.names()).length).toBe(beforeCount - 1);
+      await expect(this.page.locator('.loading-overlay:visible')).toHaveCount(0);
     }
     await this.expectCount(0);
     await this.saveIfDirty();
@@ -129,8 +150,21 @@ export class RecipeBuilderPage {
   async saveIfDirty(): Promise<void> {
     const save = this.page.locator('button').filter({ hasText: /^\s*Save\s*$/ });
     if (await save.isVisible()) {
+      const isEmpty = (await this.names()).length === 0;
+      const saved = this.page.waitForResponse(response =>
+        isEmpty
+          ? response.request().method() === 'GET' && /\/api\/recipes\/\d+\/?$/.test(new URL(response.url()).pathname)
+          : response.request().method() === 'PATCH' && /\/api\/recipes\/\d+\/recipe-builder\/?$/.test(new URL(response.url()).pathname),
+      { timeout: 45_000 });
       await save.click();
+      // Nonempty saves PATCH the builder. Clearing the recipe instead DELETEs
+      // saved rows sequentially, then GETs the recipe after the last deletion.
+      // The button's disappearance alone cannot prove this sequence completed.
+      const response = await saved;
+      await response.finished();
+      expect(response.status(), 'Recipe save must succeed before navigation or reload').toBe(200);
       await expect(save).toBeHidden();
+      await expect(this.page.locator('.loading-overlay:visible')).toHaveCount(0);
       await this.expectNoDemoPopup();
     }
   }

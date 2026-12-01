@@ -47,6 +47,7 @@ test('Free demo: ingredient boundaries, popup, editing and cleanup', async ({ ap
       await app.builder.saveIfDirty();
       await app.allergens.verifyIngredientAllergens();
       await app.builder.attachScreenshot('ingredient-allergens-in-compliance-map', attach);
+      await app.builder.verifySavedIngredients(ingredients);
     });
   } catch (error) {
     await app.builder.attachScreenshot('failure-before-cleanup', attach).catch(() => {});

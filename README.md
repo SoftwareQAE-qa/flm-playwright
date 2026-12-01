@@ -21,6 +21,20 @@ If `.env` is already configured, keep it; do not overwrite it with the example. 
 
 `npm run test:headed` runs the same suite visibly. `npm run report` serves the latest HTML report. Use `npx playwright show-report <report-directory>` to view an extracted submission report.
 
+### Interactive runner
+
+```powershell
+npm run test:ui
+```
+
+Expand `demo-recipe.spec.ts` and click its Run button. Run global setup first if the runner offers it; this performs UI login. Keep only one run active against the shared recipe.
+
+UI mode enables runner-managed tracing even though the default config sets trace to off. The fixture checks the effective trace option and leaves runner-managed traces to Playwright; ordinary CLI runs retain the custom privacy-limited trace. This prevents `tracing.start: Tracing has been already started` during Before Hooks.
+
+The browser viewport is 1920 × 1080. Nonempty recipe saves wait for the successful recipe-builder PATCH response. Clearing the recipe uses the application's sequential DELETE requests followed by a recipe GET; cleanup waits for that final refresh before reloading. It also waits for each removal preview, supports recovery of duplicate instances of the known suite ingredients, and still requires the saved recipe to reload with zero ingredients. Reload checks wait for the recipe response before inspecting the editor.
+
+UI-mode and explicit `--trace on` recordings are local debugging artifacts and can include network/authentication data. Generate submission evidence with `npm test` and `npm run evidence:check`; do not upload raw interactive-runner traces.
+
 ## Recipe strategy and free-plan limits
 
 The provided sample contains nine ingredients. Removing them to reach the one/two/three-ingredient boundary would alter unrelated sample data. With explicit account-owner approval, one recipe named **FLM QA Playwright**, code **FLM-PW**, was created and is reused. Creation consumed the account's last available recipe slot; recipes cannot be deleted on the free plan. The sample is not used or modified.
@@ -78,7 +92,7 @@ Action major versions follow the current official examples for [checkout](https:
 
 Set GitHub repository secrets `FLM_EMAIL` and `FLM_PASSWORD`. Optionally set repository variable `FLM_RECIPE_NAME`. Provision the empty reusable recipe before running CI. Start it manually from **Actions → FLM manual UI assessment → Run workflow**. The concurrency group queues workflows against the same account instead of cancelling a run during cleanup. Avoid running locally while CI is using this account.
 
-This project is prepared locally. Publishing a GitHub repository, configuring its secrets/access and running the hosted workflow are separate account actions; they have not been performed by the local test run.
+Repository: [SoftwareQAE-qa/flm-playwright](https://github.com/SoftwareQAE-qa/flm-playwright). Configuring its secrets/access and running the hosted workflow remain separate account actions; they have not been performed by the local test run.
 
 ## Real-run evidence and remaining work
 

@@ -19,8 +19,18 @@ export class RecipesPage {
       await this.createRecipe(name);
       return;
     }
+    const href = await recipe.getAttribute('href');
+    const recipeId = href?.match(/\/recipes\/(\d+)/)?.[1];
+    if (!recipeId) throw new Error('Reusable recipe link does not contain a recipe ID.');
+    const loaded = this.page.waitForResponse(response =>
+      response.request().method() === 'GET' &&
+      new URL(response.url()).pathname === `/api/recipes/${recipeId}`,
+    { timeout: 45_000 });
     await recipe.click();
-    await expect(this.page.getByPlaceholder('Add Ingredient').last()).toBeVisible();
+    const response = await loaded;
+    await response.finished();
+    expect(response.status(), 'Reusable recipe must load successfully').toBe(200);
+    await expect(this.page.getByPlaceholder('Add Ingredient').last()).toBeVisible({ timeout: 45_000 });
   }
 
   private async createRecipe(name: string): Promise<void> {
@@ -30,6 +40,6 @@ export class RecipesPage {
     await this.page.locator('#categories-dropdown-button').click();
     await this.page.getByText('Baked Goods', { exact: true }).click();
     await this.page.locator('#continue-btn').click();
-    await expect(this.page.getByPlaceholder('Add Ingredient').last()).toBeVisible();
+    await expect(this.page.getByPlaceholder('Add Ingredient').last()).toBeVisible({ timeout: 45_000 });
   }
 }
