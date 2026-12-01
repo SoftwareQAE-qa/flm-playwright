@@ -15,7 +15,7 @@ export default defineConfig({
     baseURL: 'https://app.foodlabelmaker.com',
     browserName: 'chromium',
     headless: true,
-    viewport: { width: 1440, height: 1000 },
+    viewport: { width: 1920, height: 1080 },
     actionTimeout: 15_000,
     navigationTimeout: 45_000,
     // The custom fixture starts privacy-limited traces AFTER UI login.
